@@ -1,10 +1,12 @@
+// src/pages/VoiceInputScreen.js
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Animated, Alert } from 'react-native';
-import * as Haptics from 'expo-haptics'; // Import Haptics
+import * as Haptics from 'expo-haptics';
 import useVoiceRecognition from '../hooks/useVoiceRecognition';
 import { useNavigation } from '@react-navigation/native';
-import { ref, push, serverTimestamp } from 'firebase/database'; // Firebase imports
-import { db } from '../config/firebaseConfig'; // Your Firebase config
+import { ref, push, serverTimestamp } from 'firebase/database';
+import { db } from '../config/firebaseConfig';
+import * as Application from 'expo-application'; // Import Application
 
 const VoiceInputScreen = () => {
   const { isListening, recognizedText, startListening, stopListening } = useVoiceRecognition();
@@ -15,16 +17,18 @@ const VoiceInputScreen = () => {
 
   useEffect(() => {
     if (recognizedText && !isSaving) {
-      const cleanedText = recognizedText.toLowerCase().replace(/(bus number is|bus is|bus|number|is|the)/g, '').replace(/\s+/g, '').toUpperCase();
+      // Improved regex to just grab alphanumeric characters
+      const cleanedText = recognizedText.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      
       if (cleanedText.length > 0) {
         saveEntry(cleanedText);
       } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); // Haptic feedback for error
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         Alert.alert("Recognition Failed", "Could not recognize a valid bus number. Please try again.");
         stopListening();
       }
     }
-  }, [recognizedText, isSaving]);
+  }, [recognizedText]); // Removed isSaving from dependency array to avoid re-triggering
 
   useEffect(() => {
     if (isListening) {
@@ -36,17 +40,26 @@ const VoiceInputScreen = () => {
       ).start();
     } else {
       scaleAnim.setValue(1);
+      // Ensure the animation actually stops
       scaleAnim.stopAnimation();
     }
   }, [isListening, scaleAnim]);
 
   const saveEntry = async (busNumber) => {
+    if (isSaving) return; // Prevent double saving
     setIsSaving(true);
     stopListening();
 
+    const deviceId = Application.getAndroidId() || (await Application.getIosIdForVendorAsync());
+     if (!deviceId) {
+        Alert.alert("Error", "Could not identify device.");
+        setIsSaving(false);
+        return;
+    }
+
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); // Haptic feedback for success
-      const historyRef = ref(db, 'travelHistory');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const historyRef = ref(db, `travelHistory/${deviceId}`);
       await push(historyRef, {
         busNumber: busNumber.trim().toUpperCase(),
         entryTime: serverTimestamp(),
@@ -60,10 +73,19 @@ const VoiceInputScreen = () => {
       );
     } catch (error) {
       console.error("FIREBASE SAVE FAILED:", error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); // Haptic feedback for error
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert("Error", "Failed to save entry to database. Please try again.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleMicPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
     }
   };
 
@@ -75,14 +97,7 @@ const VoiceInputScreen = () => {
 
       <TouchableOpacity
         style={styles.voiceButton}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); // Haptic feedback on mic tap
-          if (isListening) {
-            stopListening();
-          } else {
-            startListening();
-          }
-        }}
+        onPress={handleMicPress}
         disabled={isSaving}
       >
         <Animated.Text style={[styles.voiceButtonText, { transform: [{ scale: scaleAnim }] }]}>
@@ -100,56 +115,57 @@ const VoiceInputScreen = () => {
   );
 };
 
+// Styles remain the same
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F3F9FF',
-    padding: 20,
-  },
-  instructionText: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 50,
-  },
-  voiceButton: {
-    backgroundColor: '#133C8A',
-    paddingVertical: 25,
-    paddingHorizontal: 50,
-    borderRadius: 60,
-    borderWidth: 3,
-    borderColor: '#fff',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-  },
-  voiceButtonText: {
-    color: 'white',
-    fontSize: 22,
-    fontWeight: 'bold',
-  },
-  recognizedContainer: {
-    marginTop: 40,
-    padding: 15,
-    backgroundColor: '#E0E0E0',
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  recognizedText: {
-    fontSize: 18,
-    color: '#333',
-    fontWeight: '600',
-    marginBottom: 5,
-  },
-  tapToSpeakAgain: {
-    fontSize: 14,
-    color: '#666',
-  }
+ container: {
+   flex: 1,
+   justifyContent: 'center',
+   alignItems: 'center',
+   backgroundColor: '#F3F9FF',
+   padding: 20,
+ },
+ instructionText: {
+   fontSize: 22,
+   fontWeight: 'bold',
+   color: '#333',
+   textAlign: 'center',
+   marginBottom: 50,
+ },
+ voiceButton: {
+   backgroundColor: '#133C8A',
+   paddingVertical: 25,
+   paddingHorizontal: 50,
+   borderRadius: 60,
+   borderWidth: 3,
+   borderColor: '#fff',
+   elevation: 10,
+   shadowColor: '#000',
+   shadowOffset: { width: 0, height: 4 },
+   shadowOpacity: 0.3,
+   shadowRadius: 5,
+ },
+ voiceButtonText: {
+   color: 'white',
+   fontSize: 22,
+   fontWeight: 'bold',
+ },
+ recognizedContainer: {
+   marginTop: 40,
+   padding: 15,
+   backgroundColor: '#E0E0E0',
+   borderRadius: 10,
+   alignItems: 'center',
+ },
+ recognizedText: {
+   fontSize: 18,
+   color: '#333',
+   fontWeight: '600',
+   marginBottom: 5,
+ },
+ tapToSpeakAgain: {
+   fontSize: 14,
+   color: '#666',
+ }
 });
 
 export default VoiceInputScreen;

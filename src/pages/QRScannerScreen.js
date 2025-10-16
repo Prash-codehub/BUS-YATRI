@@ -1,10 +1,12 @@
+// src/pages/QRScannerScreen.js
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { BarCodeScanner } from 'expo-barcode-scanner';
-import * as Haptics from 'expo-haptics'; // Import Haptics
+import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
-import { ref, push, serverTimestamp } from 'firebase/database'; // Firebase imports
-import { db } from '../config/firebaseConfig'; // Your Firebase config
+import { ref, push, serverTimestamp } from 'firebase/database';
+import { db } from '../config/firebaseConfig';
+import * as Application from 'expo-application'; // Import Application to get a unique ID
 
 const QRScannerScreen = () => {
   const [hasPermission, setHasPermission] = useState(null);
@@ -19,12 +21,20 @@ const QRScannerScreen = () => {
   }, []);
 
   const saveEntry = async (busNumber) => {
+    const deviceId = Application.getAndroidId() || (await Application.getIosIdForVendorAsync());
+    if (!deviceId) {
+        Alert.alert("Error", "Could not identify device.");
+        setScanned(false);
+        return;
+    }
+
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); // Haptic feedback for success
-      const historyRef = ref(db, 'travelHistory');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Save under a path specific to this device
+      const historyRef = ref(db, `travelHistory/${deviceId}`);
       await push(historyRef, {
         busNumber: busNumber.trim().toUpperCase(),
-        entryTime: serverTimestamp(), // Firebase server timestamp
+        entryTime: serverTimestamp(),
         method: 'QR Scan'
       });
       
@@ -38,7 +48,7 @@ const QRScannerScreen = () => {
       );
     } catch (error) {
       console.error("FIREBASE SAVE FAILED:", error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); // Haptic feedback for error
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert("Error", "Failed to save entry to database. Please try again.");
       setScanned(false);
     }
@@ -87,51 +97,52 @@ const QRScannerScreen = () => {
   );
 };
 
+// Styles remain the same
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'black' },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 50,
-  },
-  instructionText: {
-    fontSize: 20,
-    color: 'white',
-    textAlign: 'center',
-    fontWeight: 'bold',
-    marginTop: 50,
-  },
-  scannedMessage: {
-    backgroundColor: 'rgba(0, 128, 0, 0.7)',
-    padding: 20,
-    borderRadius: 10,
-    marginBottom: 50,
-  },
-  scannedText: {
-    fontSize: 20,
-    color: 'white',
-    fontWeight: 'bold',
-  },
-  infoText: {
-    color: 'white',
-    textAlign: 'center',
-    marginTop: 100,
-    fontSize: 18,
-    paddingHorizontal: 20,
-  },
-  backButton: {
-    backgroundColor: '#133C8A',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 5,
-    marginTop: 20,
-  },
-  backButtonText: {
-    color: 'white',
-    fontSize: 16,
-  },
+ container: { flex: 1, backgroundColor: 'black' },
+ overlay: {
+   flex: 1,
+   backgroundColor: 'rgba(0,0,0,0.5)',
+   justifyContent: 'space-between',
+   alignItems: 'center',
+   paddingVertical: 50,
+ },
+ instructionText: {
+   fontSize: 20,
+   color: 'white',
+   textAlign: 'center',
+   fontWeight: 'bold',
+   marginTop: 50,
+ },
+ scannedMessage: {
+   backgroundColor: 'rgba(0, 128, 0, 0.7)',
+   padding: 20,
+   borderRadius: 10,
+   marginBottom: 50,
+ },
+ scannedText: {
+   fontSize: 20,
+   color: 'white',
+   fontWeight: 'bold',
+ },
+ infoText: {
+   color: 'white',
+   textAlign: 'center',
+   marginTop: 100,
+   fontSize: 18,
+   paddingHorizontal: 20,
+ },
+ backButton: {
+   backgroundColor: '#133C8A',
+   paddingVertical: 10,
+   paddingHorizontal: 20,
+   borderRadius: 5,
+   marginTop: 20,
+ },
+ backButtonText: {
+   color: 'white',
+   fontSize: 16,
+ },
 });
 
 export default QRScannerScreen;

@@ -1,9 +1,11 @@
+// src/pages/ManualEntryScreen.js
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import * as Haptics from 'expo-haptics'; // Import Haptics
+import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
-import { ref, push, serverTimestamp } from 'firebase/database'; // Firebase imports
-import { db } from '../config/firebaseConfig'; // Your Firebase config
+import { ref, push, serverTimestamp } from 'firebase/database';
+import { db } from '../config/firebaseConfig';
+import * as Application from 'expo-application'; // Import Application
 
 const ManualEntryScreen = () => {
   const [busNumber, setBusNumber] = useState('');
@@ -12,15 +14,22 @@ const ManualEntryScreen = () => {
 
   const handleSaveEntry = async () => {
     if (!busNumber.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); // Haptic feedback for warning
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       Alert.alert("Input Required", "Please enter a bus number.");
       return;
     }
 
     setIsSaving(true);
+    const deviceId = Application.getAndroidId() || (await Application.getIosIdForVendorAsync());
+     if (!deviceId) {
+        Alert.alert("Error", "Could not identify device.");
+        setIsSaving(false);
+        return;
+    }
+
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); // Haptic feedback for success
-      const historyRef = ref(db, 'travelHistory');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const historyRef = ref(db, `travelHistory/${deviceId}`);
       await push(historyRef, {
         busNumber: busNumber.trim().toUpperCase(),
         entryTime: serverTimestamp(),
@@ -35,7 +44,7 @@ const ManualEntryScreen = () => {
       setBusNumber('');
     } catch (error) {
       console.error("FIREBASE SAVE FAILED:", error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); // Haptic feedback for error
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert("Error", "Failed to save entry to database. Please try again.");
     } finally {
       setIsSaving(false);
@@ -72,49 +81,50 @@ const ManualEntryScreen = () => {
   );
 };
 
+// Styles remain the same
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F3F9FF',
-    padding: 20,
-  },
-  instructionText: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 30,
-  },
-  input: {
-    width: '80%',
-    backgroundColor: 'white',
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    fontSize: 20,
-    color: '#333',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    marginBottom: 30,
-    textAlign: 'center',
-    elevation: 2,
-  },
-  saveButton: {
-    backgroundColor: '#133C8A',
-    paddingVertical: 18,
-    paddingHorizontal: 40,
-    borderRadius: 10,
-    width: '80%',
-    alignItems: 'center',
-    elevation: 5,
-  },
-  saveButtonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '600',
-  },
+ container: {
+   flexGrow: 1,
+   justifyContent: 'center',
+   alignItems: 'center',
+   backgroundColor: '#F3F9FF',
+   padding: 20,
+ },
+ instructionText: {
+   fontSize: 22,
+   fontWeight: 'bold',
+   color: '#333',
+   textAlign: 'center',
+   marginBottom: 30,
+ },
+ input: {
+   width: '80%',
+   backgroundColor: 'white',
+   paddingVertical: 15,
+   paddingHorizontal: 20,
+   borderRadius: 10,
+   fontSize: 20,
+   color: '#333',
+   borderWidth: 1,
+   borderColor: '#ddd',
+   marginBottom: 30,
+   textAlign: 'center',
+   elevation: 2,
+ },
+ saveButton: {
+   backgroundColor: '#133C8A',
+   paddingVertical: 18,
+   paddingHorizontal: 40,
+   borderRadius: 10,
+   width: '80%',
+   alignItems: 'center',
+   elevation: 5,
+ },
+ saveButtonText: {
+   color: 'white',
+   fontSize: 18,
+   fontWeight: '600',
+ },
 });
 
 export default ManualEntryScreen;

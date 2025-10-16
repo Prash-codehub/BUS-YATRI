@@ -1,29 +1,54 @@
 {
   "expo": {
-    "name": "BUS-YATRI",
+    "name": "Bus Yatri",
     "slug": "BUS-YATRI",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.prashantsinghh123.busyatri",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app needs access to the camera to scan bus QR codes.",
+        "NSMicrophoneUsageDescription": "This app needs access to the microphone to recognize your voice for bus number entry."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "package": "com.prashantsinghh123.busyatri",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "@react-native-voice/voice",
+        {
+          "microphonePermission": "Allow Bus Yatri to access your microphone.",
+          "speechRecognitionPermission": "Allow Bus Yatri to use speech recognition."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "be75f33d-f461-4b0f-80b6-82008cc9d80a"
+      }
     }
   }
 }
